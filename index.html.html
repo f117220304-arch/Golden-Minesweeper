@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>金牌掃雷手</title>
+    <!-- 匯入簽名用的手寫字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Klee+One:wght@600&family=LXGW+WenKai+TC:wght@700&family=Liu+Jian+Mao+Cao&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+    <style>
+        /* 🎨 莫蘭迪專屬色系 (Morandi Palette) */
+        :root {
+            --bg-color: #E6E9EC;         /* 背景：莫蘭迪淺灰藍 */
+            --panel-bg: #F0F2F5;         /* 面板：柔和灰白 */
+            --btn-color: #7B8B9A;        /* 按鈕：莫蘭迪藍灰 */
+            --btn-hover: #657584;        /* 按鈕懸停：深藍灰 */
+            --danger-color: #C27B7F;     /* 警告/錯誤：莫蘭迪磚紅 */
+            --success-color: #829D8B;    /* 分數/成功：莫蘭迪灰綠 */
+            --text-main: #4A4F55;        /* 主文字：柔和深灰 */
+            --text-light: #7E868E;       /* 次文字：淺灰 */
+            --border-color: #D3D8DD;     /* 邊框色 */
+        }
+  
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+        body {
+            font-family: "微軟正黑體", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden; color: var(--text-main);
+        }
+
+        /* 遊戲主容器 */
+        #game-container {
+            display: flex; width: 1250px; height: 800px;
+            background: white; border-radius: 16px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.06);
+            overflow: hidden; position: relative;
+        }
+
+        /* === 左側面板 === */
+        #left-panel {
+            width: 360px; background-color: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 35px 25px; display: flex; flex-direction: column;
+        }
+
+        /* 💡 美化：提示彈出視窗 */
+        #popup-box {
+            background: white; padding: 25px 20px; border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.06); border: none;
+            border-top: 5px solid var(--danger-color);
+            margin-bottom: 25px; display: none; animation: fadeIn 0.4s ease;
+        }
+        #popup-title {  
+            font-size: 18px; color: var(--danger-color); 
+            margin-bottom: 12px; font-weight: bold;
+        }
+        #popup-desc {  
+            font-size: 15px; line-height: 1.7; 
+            margin-bottom: 20px; color: var(--text-main);
+        }
+        .btn-close {
+            width: 100%; padding: 12px; background-color: var(--btn-color);
+            color: white; border: none; border-radius: 8px; font-size: 15px;
+            font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+        .btn-close:hover { background-color: var(--btn-hover); box-shadow: 0 4px 10px rgba(123,139,154,0.3); }
+
+        /* 💡 美化：計分板改為「獨立卡片設計」 */
+        #stats-board { margin-top: auto; }
+        .stat-card {
+            background: white; padding: 16px 20px; border-radius: 10px;
+            margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .stat-label { font-size: 16px; color: var(--text-light); font-weight: bold; }
+        .stat-value { font-size: 18px; color: var(--text-main); font-weight: bold; transition: color 0.3s; }
+        .score-value { font-size: 24px; color: var(--success-color); }
+        
+        .timer-btn {
+            background-color: var(--btn-color); color: white; text-align: center;
+            padding: 15px; border-radius: 30px; font-size: 16px; font-weight: bold;
+            margin-top: 25px; transition: 0.3s; box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .timer-danger { background-color: var(--danger-color) !important; animation: pulse 1s infinite; }
+
+        /* === 右側面板 === */
+        #right-panel {
+            flex: 1; padding: 50px 60px; background-color: white; position: relative;
+        }
+
+        .document-title {
+            text-align: center; font-size: 26px; color: #3A4B5C; font-weight: bold;
+            margin-bottom: 40px; letter-spacing: 3px;
+        }
+
+        .doc-info {
+            display: flex; justify-content: space-between; font-size: 15px;
+            line-height: 2; margin-bottom: 15px; color: var(--text-main);
+        }
+
+        /* 可點擊區 */
+        .hotspot, .decoy { cursor: pointer; position: relative; transition: 0.2s ease; }
+        .hotspot:hover, .decoy:hover { background-color: #F5F7F9; border-radius: 4px; }
+  
+        /* 地雷被點中時的優雅紅框 */
+        .hotspot.found {
+            outline: 2px solid var(--danger-color); outline-offset: -1px;
+            background-color: rgba(194, 123, 127, 0.08) !important;
+            color: var(--danger-color); font-weight: bold;
+            pointer-events: none; border-radius: 4px;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 💡 美化：表格排版更清爽 */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td {  
+            border: 1px solid var(--border-color);  
+            padding: 16px 12px; text-align: left; font-size: 15px; vertical-align: middle;  
+        }
+        th { background-color: #F8F9FA; text-align: center; font-weight: bold; color: var(--text-main); border-bottom: 2px solid var(--border-color); }
+        td:nth-child(1), td:nth-child(2), td:nth-child(5) { text-align: center; }
+
+        /* 簽名風格 */
+        .sig-eng { font-family: 'Caveat', cursive; font-size: 32px; color: #2C4870; transform: rotate(-5deg); display: inline-block; }
+        .sig-kr1 { font-family: 'LXGW WenKai TC', serif; font-size: 26px; color: #5B4063; transform: rotate(-2deg); display: inline-block; }
+        .sig-jp1 { font-family: 'Zhi Mang Xing', cursive; font-size: 30px; font-weight: bold; transform: rotate(-3deg); color: #222; display: inline-block; }
+        .sig-jp2 { font-family: 'Liu Jian Mao Cao', cursive; font-size: 28px; color: #333; transform: rotate(-5deg); display: inline-block; }
+        .sig-kr2 { font-family: 'Klee One', cursive; font-size: 26px; color: #111; display: inline-block; }
+
+        /* === 覆蓋層 (開始與結束) === */
+        #overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(42, 49, 56, 0.92); display: flex; justify-content: center; align-items: center;
+            flex-direction: column; color: white; z-index: 1000; backdrop-filter: blur(4px);
+        }
+        .modal-box {
+            background: white; color: var(--text-main); padding: 45px 40px;
+            border-radius: 16px; text-align: center; width: 550px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        }
+        .modal-box h2 { font-size: 26px; margin-bottom: 20px; color: var(--btn-color); }
+        .modal-box p { font-size: 16px; margin-bottom: 25px; line-height: 1.6; color: var(--text-main); }
+        .modal-box input { 
+            width: 100%; padding: 14px; font-size: 16px; margin-bottom: 25px; 
+            border: 1px solid var(--border-color); border-radius: 8px; text-align: center;
+            outline: none; transition: 0.3s; color: var(--text-main);
+        }
+        .modal-box input:focus { border-color: var(--btn-color); box-shadow: 0 0 0 3px rgba(123,139,154,0.15); }
+        .btn-primary { 
+            background-color: var(--success-color); color: white; padding: 15px 40px; 
+            font-size: 18px; border: none; border-radius: 30px; cursor: pointer; 
+            font-weight: bold; transition: 0.3s; box-shadow: 0 4px 15px rgba(130,157,139,0.3);
+        }
+        .btn-primary:hover { background-color: #6C8575; transform: translateY(-2px); }
+
+        /* 點錯提示 (紅色扣分警告) */
+        #toast {
+            position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
+            background: var(--danger-color); color: white; padding: 14px 28px;
+            border-radius: 30px; font-size: 16px; font-weight: bold;
+            box-shadow: 0 8px 20px rgba(194, 123, 127, 0.3);
+            opacity: 0; pointer-events: none; transition: opacity 0.3s, top 0.3s; z-index: 2000;
+        }
+        .toast-show { opacity: 1 !important; top: 50px !important; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+        @keyframes popIn { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+  
+        <!-- 開始與結束畫面 -->
+        <div id="overlay">
+            <div class="modal-box" id="start-modal">
+                <h2 style="color: var(--text-main);">🔥金牌掃雷手:你能抓出幾個🔥</h2>
+                <p>眼前的簽到表破綻百出，悄悄隱藏了 <strong>5 個</strong> 絕對不能犯的合規大地雷💣<br><br>請發揮你的「合規直覺」，直接點擊右側圖片上的可疑之處！每抓出一個地雷可得 10 分，時間限制 60 秒！<br><span style="color:var(--danger-color); font-weight:bold; font-size: 14px; display:inline-block; margin-top:8px;">(注意：如果亂點可是會被扣 5 分的喔！)</span></p>
+                <input type="text" id="player-input" placeholder="請輸入您的名字 (過關證書使用)" autocomplete="off">
+                <button class="btn-primary" onclick="startGame()">開始挑戰</button>
+            </div>
+  
+            <div class="modal-box" id="end-modal" style="display:none;">
+                <h2 id="end-title">挑戰結束！</h2>
+                <p id="end-desc"></p>
+                <button class="btn-primary" onclick="location.reload()">再玩一次</button>
+            </div>
+        </div>
+
+        <!-- ❌ 點錯扣分提示 -->
+        <div id="toast">❌ 這裡沒有問題！扣 5 分！請再仔細檢查</div>
+
+        <!-- === 左側面板 === -->
+        <div id="left-panel">
+            
+            <!-- 動態提示框 (精美樣式) -->
+            <div id="popup-box">
+                <h3 id="popup-title">🚨 抓到了！</h3>
+                <p id="popup-desc"></p>
+                <button class="btn-close" onclick="closePopup()">關閉</button>
+            </div>
+
+            <!-- 💡 美化：計分板改為三張優雅的卡片 -->
+            <div id="stats-board">
+                <div class="stat-card">
+                    <span class="stat-label">挑戰玩家</span>
+                    <span class="stat-value" id="display-name">特級偵探</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">目前分數</span>
+                    <span class="stat-value score-value" id="display-score">0</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">找齊進度</span>
+                    <span class="stat-value"><span id="display-found">0</span> / 5</span>
+                </div>
+                
+                <div class="timer-btn" id="display-timer">剩餘時間：60 秒</div>
+            </div>
+        </div>
+
+        <!-- === 右側面板 === -->
+        <div id="right-panel">
+            <div class="document-title">2026 跨領域學術交流研討會 簽到表</div>
+  
+            <div class="doc-info">
+                <div>主辦單位：<span class="decoy">臺灣阿斯特捷利康公司</span></div>
+                <div></div>
+            </div>
+
+            <div class="doc-info">
+                <div>會議日期：<span class="hotspot" data-id="err1">2025 年 6 月 4 號</span> <span class="decoy">18:00-20:00</span></div>
+                <div><span class="hotspot" data-id="err2">講者人數：1 人，聽眾人數 4 人</span></div>
+            </div>
+
+            <div class="doc-info">
+                <div>會議地點：<span class="hotspot" data-id="err4">華納威秀電影院</span></div>
+                <div>餐飲總計：<span class="hotspot" data-id="err3">新台幣 18000 元</span></div>
+            </div>
+
+            <!-- 完美對齊表格 -->
+            <table>
+                <thead>
+                <tr>
+                <th width="6%"></th>
+                <th width="12%">角色</th>
+                <th width="18%">姓名</th>
+                <th width="29%">執業醫療院所</th>
+                <th width="15%">簽到時間</th>
+                <th width="20%">簽名欄</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                <td>1.</td>
+                <td>講者</td>
+                <td>南丁格爾</td>
+                <td><span class="decoy">聖托馬斯醫院</span></td>
+                <td><span class="decoy">17:30</span></td>
+                <td><span class="sig-eng">Florence N.</span></td>
+                </tr>
+                <tr>
+                <td>2.</td>
+                <td>聽眾</td>
+                <td>大長今</td>
+                <td>朝鮮王朝內醫院</td>
+                <td>17:45</td>
+                <td><span class="sig-kr1">大長今</span></td>
+                </tr>
+                <tr>
+                <td>3.</td>
+                <td>聽眾</td>
+                <td>朝田龍太郎</td>
+                <td>明真大學附屬醫院</td>
+                <td>17:50</td>
+                <td><span class="sig-jp1">朝田龍太郎</span></td>
+                </tr>
+                <tr>
+                <td>4.</td>
+                <td>聽眾</td>
+                <td>黑傑克</td>
+                <td><span class="decoy">黑傑克診所</span></td>
+                <td>17:55</td>
+                <td><span class="sig-jp2">黑傑克</span></td>
+                </tr>
+                <tr>
+                <td>5.</td>
+                <td>聽眾</td>
+                <td>李翊晙</td>
+                <td>律帝醫院</td>
+                <td>18:00</td>
+                <td><span class="sig-kr2">李翊晙</span></td>
+                </tr>
+                <!-- 雙連動地雷 -->
+                <tr>
+                <td>6.</td>
+                <td><span class="hotspot" data-id="err5" style="display:block; padding: 6px; border-radius:6px;">家屬</span></td>
+                <td><span class="hotspot" data-id="err5" style="display:block; padding: 6px; border-radius:6px;">李翊晙兒子</span></td>
+                <td></td>
+                <td>18:00</td>
+                <td><span class="sig-kr2">李翊晙</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- 遊戲邏輯腳本 -->
+    <script>
+        const errorsData = {
+            "err1": { title: "🚨 抓到了！時空錯亂 (日期有誤)", desc: "標題 2026，日期卻填 2025！<br>合規文件必須 100% 正確，年份可不能傻傻分不清楚喔！" },
+            "err2": { title: "🚨 抓到了！聽眾人數不足 (未達 1:5)", desc: "依規定，1 位講者至少需搭配 5 位外部聽眾。<br>人數比例不符，這場會議要亮紅燈囉！" },
+            "err3": { title: "🚨 抓到了！餐費超標 (超過 $3500/人)", desc: "這頓飯吃得太奢華啦！<br>每人每日會議餐費絕對不可超過新台幣 3,500 元。<br>學術活動所附屬之餐飲應以適度為原則，避免鋪張浪費！" },
+            "err4": { title: "🚨 抓到了！邊看電影邊開會？不行！", desc: "電影院不是合適的會議地點。<br>嚴禁任何娛樂招待活動！" },
+            "err5": { title: "🚨 抓到了！有非專業人士亂入！", desc: "專業學術會議嚴禁家屬或非醫療人員參加，也不能一起享用會議餐點喔！" }
+        };
+
+        let score = 0;
+        let foundCount = 0;
+        let timeLeft = 60;
+        let timerInterval;
+        let playerName = "特級偵探";
+        let foundItems = [];
+        let gameActive = false;
+
+        // 1. 開始按鈕
+        function startGame() {
+            const inputName = document.getElementById("player-input").value.trim();
+            if(inputName !== "") playerName = inputName;
+  
+            document.getElementById("display-name").innerText = playerName;
+            document.getElementById("overlay").style.display = "none";
+            
+            gameActive = true;
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        // 2. 關閉 Popup
+        function closePopup() {
+            document.getElementById("popup-box").style.display = "none";
+        }
+
+        // 3. 扣分邏輯
+        function deductScore() {
+            if (!gameActive) return; 
+            
+            score = Math.max(0, score - 5); 
+            const scoreDisplay = document.getElementById("display-score");
+            scoreDisplay.innerText = score;
+            
+            scoreDisplay.style.color = "var(--danger-color)";
+            setTimeout(function() { scoreDisplay.style.color = "var(--success-color)"; }, 500);
+
+            const toast = document.getElementById("toast");
+            toast.classList.add("toast-show");
+            clearTimeout(toast.timer);
+            toast.timer = setTimeout(function() { toast.classList.remove("toast-show"); }, 2000);
+        }
+
+        // 4. 點擊誘餌
+        document.querySelectorAll('.decoy').forEach(function(item) {
+            item.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deductScore();
+            });
+        });
+
+        // 5. 空白防呆
+        document.getElementById("right-panel").addEventListener("click", function(e) {
+            if (!gameActive) return;
+            if (e.target.closest('.hotspot') || e.target.closest('.decoy')) return;
+            deductScore();
+        });
+
+        // 6. 計時器
+        function updateTimer() {
+            timeLeft--;
+            const timerBtn = document.getElementById("display-timer");
+            timerBtn.innerText = "剩餘時間：" + timeLeft + " 秒";
+  
+            if (timeLeft <= 10) timerBtn.classList.add("timer-danger");
+            if (timeLeft <= 0) endGame();
+        }
+
+        // 7. 點擊地雷
+        document.querySelectorAll('.hotspot').forEach(function(item) {
+            item.addEventListener('click', function(e) {
+                e.stopPropagation();  
+                
+                const id = this.getAttribute('data-id');
+                if (!gameActive || foundItems.includes(id)) return;
+      
+                // 雙連動：同 ID 一起加紅框
+                document.querySelectorAll('.hotspot[data-id="' + id + '"]').forEach(function(el) {
+                    el.classList.add('found');
+                });
+                
+                foundItems.push(id);
+      
+                foundCount++;
+                score += 10;
+                const scoreDisplay = document.getElementById("display-score");
+                scoreDisplay.innerText = score;
+                scoreDisplay.style.color = "var(--success-color)"; 
+                
+                document.getElementById("display-found").innerText = foundCount;
+      
+                const data = errorsData[id];
+                document.getElementById("popup-title").innerText = data.title;
+                document.getElementById("popup-desc").innerHTML = data.desc;
+                document.getElementById("popup-box").style.display = "block";
+      
+                if (foundCount === 5) {
+                    setTimeout(function() { endGame(); }, 800);
+                }
+            });
+        });
+
+        // 8. 結束與三階評價
+        function endGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            document.getElementById("overlay").style.display = "flex";
+            document.getElementById("start-modal").style.display = "none";
+            document.getElementById("end-modal").style.display = "block";
+  
+            const title = document.getElementById("end-title");
+            const desc = document.getElementById("end-desc");
+  
+            let evalTitle = "";
+            let evalMsg = "";
+            let titleColor = "";
+            
+            if (score >= 50) {
+                evalTitle = "🏆 神級偵查員！";
+                titleColor = "var(--success-color)"; 
+                evalMsg = "✨ 所有風險都逃不過你的眼睛 👀";
+            } else if (score >= 30) {
+                evalTitle = "🕵️ 不錯！你已經具備合規雷達";
+                titleColor = "#E69C24"; // 莫蘭迪橙黃
+                evalMsg = "但還有幾個地雷差點沒發現～ 要不要再挑戰一次！";
+            } else {
+                evalTitle = "⚠️ 呀～被地雷炸到了💣";
+                titleColor = "var(--danger-color)"; 
+                evalMsg = "再挑戰一次，把合規力練滿吧！<br>建議再回顧一次規範，避免實務上踩雷 🚨";
+            }
+
+            title.innerText = evalTitle;
+            title.style.color = titleColor;
+
+            desc.innerHTML = "<strong>" + playerName + "</strong> 的挑戰結果：<br><br>" +
+                             "找出的地雷：" + foundCount + " / 5<br>" +
+                             "最終分數：<strong style='font-size: 26px; color: " + titleColor + ";'>" + score + " 分</strong><br><br>" +
+                             "<div style='background:#F0F2F5; padding:18px; border-radius:10px; font-size:15px; color:#4A4F55; line-height:1.7; box-shadow: inset 0 2px 5px rgba(0,0,0,0.03);'>" + evalMsg + "</div>";
+        }
+    </script>
+</body>
+</html>
